@@ -5,24 +5,47 @@ release pull request (see [README → Releasing](README.md#releasing)).
 
 ## Unreleased
 
+## 0.2.2
+
+0.2.1 was never published to npm, so 0.2.2 is the first release on npm since 0.2.0 and carries the 0.2.1 changes too.
+
 ### Added
-- Agents can name the skills they use: `skills: [<skill>, …]` in `harness/agents/*.md`. Each agent's prompt now
-  starts with a line naming the `SKILL.md` that this install wrote (project-relative, absolute for user installs,
-  `${CLAUDE_PLUGIN_ROOT}/…` in the Claude Code plugin), for Claude Code, OpenCode and Codex. On Claude Code the
-  names also go into the subagent's `skills:` field, which preloads the skill. Subagents spawned through
-  Claude Code's Agent tool have no Skill tool when their `tools` list leaves it out, and in the hangar-crew trial
-  they searched the whole disk for the file.
+- Agents can name the skills they use: `skills: [<skill>, …]` in `harness/agents/*.md` (#11, #12). Each agent's
+  prompt now starts with a line naming the `SKILL.md` that this install wrote, for Claude Code, OpenCode and Codex.
+  The path is relative to the project root for a project install (and the line says so), absolute for a user
+  install, and `${CLAUDE_PLUGIN_ROOT}/…` in the Claude Code plugin. On Claude Code the names also go into the
+  subagent's `skills:` field, which preloads the skill. Subagents spawned through Claude Code's Agent tool have no
+  Skill tool when their `tools` list leaves it out, and in the hangar-crew trial they searched the whole disk for
+  the file.
 - `validate` errors on an agent that names a skill the bundle doesn't have.
 - `validate` warns about any command or agent tool name that Claude Code doesn't have (Claude Code drops those
   silently; for example `LS`, or `TaskOutput`, which was removed in 2.1.277). It checks against the tool list in
-  Claude Code's docs, and lets MCP tools (`mcp__…`) and rules such as `Agent(worker)` through.
+  Claude Code's docs. MCP tools (`mcp__…`), rules such as `Agent(worker)`, and `Task`/`Task(...)` (Agent's name
+  before 2.1.63, still an alias) pass.
 - `validate` warns about Claude Code agents that list `bash` with `grep`/`glob`/`list`: on macOS, Linux and WSL
   such a subagent gets no Grep or Glob tool and searches through Bash instead
   ([docs](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior)).
-- `validate` warns about OpenCode agents that name skills but don't have `read`.
-- The generated skills line says when its paths are relative to the project root.
-- `Task` and `Task(...)` (Agent's name before Claude Code 2.1.63, still accepted as an alias) no longer get the
-  unknown-tool warning. The OpenCode warning for agents without `read` now says they can still reach the skill
-  through `bash` when they have it.
+- `validate` warns about OpenCode agents that name skills but have no `read` tool. With `bash`, they can still
+  reach the skill through it.
 - Adapters can provide `check(bundle)`, which returns validation warnings only that target knows how to make.
   Like all validation warnings, they also print on `build` and `install`.
+
+## 0.2.1 (not published to npm)
+
+**Safer install and uninstall on repositories that already have agent setups** (#8).
+
+### Fixed
+- Claude Code: canonical `list` maps to `Glob` (Claude Code has no `LS` tool), and `todo` maps to `TaskCreate`,
+  `TaskGet`, `TaskList`, `TaskUpdate` and `TodoWrite`. 0.2.0 wrote `LS` and `TodoWrite`, which Claude Code drops.
+- `uninstall` never deletes files, MCP server entries or text you already had, and gives `CLAUDE.md` / `AGENTS.md`
+  back byte for byte.
+- A project install run in your home directory and a `--scope user` install keep separate records and share what
+  both write; records written by 0.2.0 are picked up.
+- Codex user skills go to `~/.agents/skills`.
+
+### Added
+- `bundle.json` `"npm": { "access": "restricted" }` keeps a harness private; the release no longer forces
+  `--access public`. See `docs/distribution.md`.
+- `npm run init -- --harness-only` for repositories that only share a harness.
+- Multi-line and nested frontmatter; new `validate` and `build` warnings (files that would be ignored, an
+  `AGENTS.md` over Codex's 32 KiB, secret-looking values in `mcp.json`, `${VAR}` Codex can't expand).
