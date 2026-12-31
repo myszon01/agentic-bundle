@@ -115,7 +115,9 @@ when the harness's `AGENTS.md` is longer.
 1. Create `lib/targets/<id>.js` that exports `{ id, label, supports, install(bundle, ctx), package(bundle, ctx), npmUsage({ name, cli, bundle }) }`.
    `npmUsage` returns the Markdown install steps for the README of the tool's npm package. An optional
    `check(bundle)` returns validation warnings only this tool knows how to make (e.g. tool names it would ignore);
-   `validate` runs it when the tool is among the bundle's targets.
+   `validate` runs it when the tool is among the bundle's targets. Every command validates the harness first, so
+   these warnings also print on `build` and `install`. That is on purpose: a pack installed with
+   `npx … install` is often never validated by the person installing it.
    Both functions return entries (`file`, `block` or `json`, see `lib/targets/common.js`). The writer handles
    merging, manifests and uninstalling. When a tool reads files from more than one directory, `install` can
    return a list of `{ root, entries }`; each root gets its own manifest per scope.
