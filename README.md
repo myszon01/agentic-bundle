@@ -58,7 +58,7 @@ harness/                 ← the only part you normally edit
 ├── AGENTS.md            shared instructions
 ├── skills/              Agent Skills (SKILL.md + scripts), copied as-is
 ├── commands/            slash commands  ($ARGUMENTS, canonical tool names)
-├── agents/              subagents       (canonical tool names, per-target model)
+├── agents/              subagents       (canonical tool names, per-target model, `skills:` they use)
 └── mcp.json             MCP servers     (${ENV_VAR} references)
 bin/ lib/                the CLI and one adapter per tool (lib/targets/*.js)
 docs/authoring.md        file formats and the canonical tool vocabulary

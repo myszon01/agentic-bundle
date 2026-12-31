@@ -104,6 +104,7 @@ plain string, or a `codex` or `default` entry) is dropped with a warning.
 ---
 description: When to delegate to this agent     # required
 tools: [read, grep, glob]                       # optional; omit for all tools
+skills: [code-review]                           # optional; skills from this bundle the agent uses
 model:                                          # optional, string or per-target map
   claude: haiku
   opencode: anthropic/claude-haiku-5-5
@@ -118,7 +119,23 @@ For Codex, an agent's model comes only from a `codex` (or `default`) entry of a 
 (`model: { claude: haiku, codex: <model-id> }`). A plain string is not used for Codex (model ids are
 tool-specific), and `build` / `install` warn about it.
 
-The Claude Code subagent file gets `name`, `description`, `tools` and `model` only. Other fields, such as
+`skills` lists skills from this bundle's `skills/` folder (a list, or a comma-separated string). A name the
+bundle doesn't have is a `validate` error. Subagents often can't load a skill by name: a Claude Code subagent
+with a `tools` list has no Skill tool unless you list it, and in the hangar-crew trial such agents went looking for
+`SKILL.md` across the disk. So each agent gets the skill in two ways:
+
+- Its prompt starts with a generated line naming the file this install wrote, e.g.
+  ``Skills: before starting, read `.claude/skills/code-review/SKILL.md` (skip it if its instructions are already in
+  your context).`` The path is relative to the project for a project install, absolute for a user install, and
+  `${CLAUDE_PLUGIN_ROOT}/skills/…` in the Claude Code plugin (Claude Code fills that in). Every target with
+  subagents gets it: Claude Code, OpenCode and Codex.
+- On Claude Code, the subagent file also gets Claude Code's own `skills:` field, which
+  [preloads the full skill content](https://code.claude.com/docs/en/sub-agents) into the subagent at startup. In
+  the plugin the names are namespaced (`<bundle>:<skill>`), as Claude Code does with all of a plugin's components.
+
+On OpenCode an agent whose `tools` leave out `read` cannot open the file, so `validate` warns about it.
+
+The Claude Code subagent file gets `name`, `description`, `tools`, `skills` and `model` only. Other fields, such as
 Claude Code's `hooks`, `color` or `permissionMode`, are not carried over, and `build` / `install` warn
 about them.
 
@@ -143,6 +160,19 @@ brings it back), so both are listed. Claude Code drops the names a session lacks
 
 Any other name is passed through unchanged (with a validation warning), so you can still use tool-specific
 names such as `mcp__fetch__fetch`, ideally together with `targets:`.
+
+Claude Code ignores a tool name it doesn't have, without an error. `validate` therefore checks every name a command
+or agent would get on Claude Code against Claude Code's
+[tool list](https://code.claude.com/docs/en/tools-reference) (plus `mcp__<server>__<tool>` and rules such as
+`Agent(worker)`) and warns about the rest, e.g. `LS` or `TaskOutput` (removed in Claude Code 2.1.277).
+
+**Grep and Glob next to Bash.** On macOS, Linux and WSL, Claude Code leaves Grep and Glob out of the default tool
+set; Claude searches with `find` and `grep` through Bash (embedded `bfs` and `ugrep`). A subagent gets Grep and
+Glob back only when its `tools` list names them and leaves out Bash
+([Glob tool behavior](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior)). So an agent with
+`[read, bash, grep, glob]` runs with Read and Bash on those systems, and `validate` warns about it. Its searches
+still work, but they reach hooks and permission rules as `Bash` calls. Leave out `bash` if the agent should have
+Grep and Glob.
 
 ## mcp.json
 
