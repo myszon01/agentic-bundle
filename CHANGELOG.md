@@ -20,4 +20,9 @@ release pull request (see [README → Releasing](README.md#releasing)).
   such a subagent gets no Grep or Glob tool and searches through Bash instead
   ([docs](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior)).
 - `validate` warns about OpenCode agents that name skills but don't have `read`.
+- The generated skills line says when its paths are relative to the project root.
+- `Task` and `Task(...)` (Agent's name before Claude Code 2.1.63, still accepted as an alias) no longer get the
+  unknown-tool warning. The OpenCode warning for agents without `read` now says they can still reach the skill
+  through `bash` when they have it.
 - Adapters can provide `check(bundle)`, which returns validation warnings only that target knows how to make.
+  Like all validation warnings, they also print on `build` and `install`.
