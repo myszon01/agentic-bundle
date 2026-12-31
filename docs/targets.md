@@ -18,6 +18,13 @@ These tools change quickly. If a path drifts, the fix is usually a one-line chan
 Canonical tool names become `allowed-tools` (commands) and `tools` (agents). Claude Code has no `LS` tool, so
 `list` becomes `Glob`, and `todo` becomes `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` plus `TodoWrite`
 (off by default since the Task tools replaced it). See [authoring.md](authoring.md#canonical-tool-names).
+`validate` warns about any name Claude Code doesn't have (it drops those silently), and about agents that list
+`bash` with `grep`/`glob`: on macOS, Linux and WSL such a subagent gets no Grep or Glob tool.
+
+An agent's `skills` become Claude Code's `skills:` field (preloaded into the subagent), namespaced as
+`<bundle>:<skill>` in the plugin. The prompt also starts with a line naming each skill's `SKILL.md`:
+`.claude/skills/<name>/SKILL.md` (project), `~/.claude/skills/<name>/SKILL.md` as an absolute path (user), or
+`${CLAUDE_PLUGIN_ROOT}/skills/<name>/SKILL.md` (plugin).
 
 A project install run in your home directory and the user install both write `~/.claude/{skills,commands,agents}`.
 They keep separate records (`~/.agentic-bundle/<bundle>.claude.json` and `<bundle>.claude.user.json`), and a shared
@@ -44,6 +51,9 @@ The package is a Claude Code **plugin** with its own single-plugin `marketplace.
 | MCP       | `opencode.json` → `mcp` (`local` / `remote`) | `opencode.json` |
 
 The package is the project layout; copy `dist/opencode/.` into a repository.
+
+An agent's `skills` are named at the top of its prompt with the path this install wrote: `.opencode/skills/<name>/SKILL.md`
+(project and package), or the absolute path under `~/.config/opencode/skills/` (user).
 
 MCP servers are merged into `opencode.json` only. If that file isn't plain JSON (for example, it has comments),
 it is left unchanged and the installer prints the keys to add by hand. An `opencode.jsonc` is never read or
@@ -80,6 +90,9 @@ pi install ./dist/pi
 | agents    | `.codex/agents/<name>.toml` (`developer_instructions`; `tools` dropped, `model` only from a `codex` key) | `agents/` |
 | MCP       | `.codex/config.toml` (managed block) | `config.toml` (managed block)    |
 
+An agent's `skills` are named at the top of its `developer_instructions`: `.agents/skills/<name>/SKILL.md` (project),
+the absolute path under `~/.agents/skills/` (user), or `~/.agents/skills/<name>/SKILL.md` (package).
+
 Codex only reads a project's `.codex/config.toml` once that project is **trusted**, either by accepting
 the trust prompt or with `[projects."<path>"] trust_level = "trusted"` in `~/.codex/config.toml`.
 The package mirrors `~/.codex`, except that its `skills/` belongs in `~/.agents/skills`. Copy it in and append
@@ -100,7 +113,9 @@ when the harness's `AGENTS.md` is longer.
 ## Adding a target
 
 1. Create `lib/targets/<id>.js` that exports `{ id, label, supports, install(bundle, ctx), package(bundle, ctx), npmUsage({ name, cli, bundle }) }`.
-   `npmUsage` returns the Markdown install steps for the README of the tool's npm package.
+   `npmUsage` returns the Markdown install steps for the README of the tool's npm package. An optional
+   `check(bundle)` returns validation warnings only this tool knows how to make (e.g. tool names it would ignore);
+   `validate` runs it when the tool is among the bundle's targets.
    Both functions return entries (`file`, `block` or `json`, see `lib/targets/common.js`). The writer handles
    merging, manifests and uninstalling. When a tool reads files from more than one directory, `install` can
    return a list of `{ root, entries }`; each root gets its own manifest per scope.

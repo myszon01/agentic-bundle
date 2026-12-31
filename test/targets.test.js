@@ -8,7 +8,7 @@ import { loadBundle, validateBundle } from '../lib/bundle.js';
 import { parseFrontmatter } from '../lib/frontmatter.js';
 import { mcpToml } from '../lib/targets/codex.js';
 import { TARGETS, installRoots, resolveTargets } from '../lib/targets/index.js';
-import { mapTools } from '../lib/tools.js';
+import { CANONICAL_TOOLS, CLAUDE_TOOLS, isClaudeTool, mapTools } from '../lib/tools.js';
 
 const HARNESS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'harness');
 const bundle = await loadBundle(HARNESS);
@@ -279,4 +279,105 @@ test('claude: warns about agent frontmatter fields it does not carry over', () =
     const file = entries.find((e) => e.path.endsWith('agents/hooked.md'));
     assert.deepEqual(Object.keys(parseFrontmatter(text(file)).data), ['name', 'description', 'tools']);
   }
+});
+
+// ---------------------------------------------------------------- agent skills
+
+const skilled = {
+  ...bundle,
+  agents: [{ name: 'tester', meta: { description: 'Tests', tools: ['read', 'bash'], skills: ['code-review'] }, body: 'Test it.\n' }],
+};
+const agentFile = (entries, p) => parseFrontmatter(text(find(entries, p)));
+
+test('claude: skills are preloaded through the skills field and located in the body', () => {
+  withEnv({ AGENTIC_BUNDLE_HOME: '/home/u' }, () => {
+    const project = TARGETS.claude.install(skilled, { scope: 'project', dir: '/p', warn: noop });
+    const a = agentFile(project.entries, '.claude/agents/tester.md');
+    assert.deepEqual(a.data.skills, ['code-review']);
+    assert.match(a.body, /^Skills: before starting, read `\.claude\/skills\/code-review\/SKILL\.md` \(skip it if/);
+    assert.ok(find(project.entries, '.claude/skills/code-review/SKILL.md'), 'the path named is a path this install writes');
+
+    const user = TARGETS.claude.install(skilled, { scope: 'user', dir: '/p', warn: noop });
+    assert.ok(agentFile(user.entries, '.claude/agents/tester.md').body.includes(`\`${path.join('/home/u', '.claude', 'skills', 'code-review', 'SKILL.md')}\``));
+  });
+  const plugin = agentFile(TARGETS.claude.package(skilled, { warn: noop }).entries, 'agents/tester.md');
+  assert.deepEqual(plugin.data.skills, [`${bundle.name}:code-review`]);
+  assert.ok(plugin.body.includes('`${CLAUDE_PLUGIN_ROOT}/skills/code-review/SKILL.md`'));
+});
+
+test('opencode and codex: the agent prompt says where this install wrote each skill', () => {
+  withEnv({ AGENTIC_BUNDLE_HOME: '/home/u', XDG_CONFIG_HOME: '/xdg', CODEX_HOME: '' }, () => {
+    const two = { ...skilled, agents: [{ ...skilled.agents[0], meta: { ...skilled.agents[0].meta, skills: 'code-review, conventional-commits' } }] };
+    const oc = TARGETS.opencode.install(two, { scope: 'project', dir: '/p', warn: noop });
+    assert.match(agentFile(oc.entries, '.opencode/agents/tester.md').body,
+      /^Skills: before starting, read `\.opencode\/skills\/code-review\/SKILL\.md` and `\.opencode\/skills\/conventional-commits\/SKILL\.md` \(skip any/);
+    const ocUser = TARGETS.opencode.install(skilled, { scope: 'user', dir: '/p', warn: noop });
+    assert.ok(agentFile(ocUser.entries, 'agents/tester.md').body.includes('`/xdg/opencode/skills/code-review/SKILL.md`'));
+
+    const cx = TARGETS.codex.install(skilled, { scope: 'project', dir: '/p', warn: noop });
+    assert.ok(text(find(cx.entries, '.codex/agents/tester.toml')).includes('read `.agents/skills/code-review/SKILL.md`'));
+    assert.ok(find(cx.entries, '.agents/skills/code-review/SKILL.md'));
+    const [codexHome] = TARGETS.codex.install(skilled, { scope: 'user', dir: '/p', warn: noop });
+    assert.ok(text(find(codexHome.entries, 'agents/tester.toml')).includes(`\`${path.join('/home/u', '.agents', 'skills', 'code-review', 'SKILL.md')}\``));
+    assert.ok(text(find(TARGETS.codex.package(skilled, { warn: noop }).entries, 'agents/tester.toml')).includes('`~/.agents/skills/code-review/SKILL.md`'));
+  });
+});
+
+test('an agent without skills is written as before', () => {
+  const { entries } = TARGETS.claude.install(bundle, { scope: 'project', dir: '/p', warn: noop });
+  const a = agentFile(entries, '.claude/agents/researcher.md');
+  assert.equal(a.data.skills, undefined);
+  assert.ok(!a.body.includes('Skills:'));
+});
+
+test('validate: an agent naming a skill the bundle lacks is an error', () => {
+  const bad = { ...bundle, agents: [{ ...skilled.agents[0], meta: { ...skilled.agents[0].meta, skills: ['code-review', 'typescript-conventions'] } }] };
+  const { errors } = validateBundle(bad);
+  assert.ok(errors.includes('agents/tester.md: unknown skill "typescript-conventions" in "skills" (skills in this bundle: code-review, conventional-commits)'), errors.join('\n'));
+  assert.deepEqual(validateBundle(skilled).errors, []);
+});
+
+test('validate: OpenCode agents that name skills need read', () => {
+  const noRead = { ...bundle, agents: [{ ...skilled.agents[0], meta: { ...skilled.agents[0].meta, tools: ['bash'] } }] };
+  assert.ok(validateBundle(noRead).warnings.some((w) => w.startsWith('OpenCode: agents/tester.md: names skills but its tools leave out "read"')));
+});
+
+// ---------------------------------------------------------------- Claude Code tool names
+
+test('claude: every name a canonical tool maps to is a Claude Code tool', () => {
+  for (const t of CANONICAL_TOOLS) {
+    for (const name of mapTools([t], 'claude')) assert.ok(CLAUDE_TOOLS.includes(name), `${t} → ${name}`);
+  }
+  // Claude Code 2.1.x drops LS silently: it has no such tool (agentic-bundle 0.2.0 wrote it for "list").
+  assert.ok(!CLAUDE_TOOLS.includes('LS'));
+});
+
+test('claude: installed commands and agents carry only Claude Code tool names', () => {
+  const all = { ...bundle, agents: [{ name: 'all', meta: { description: 'All', tools: [...CANONICAL_TOOLS] }, body: 'x\n' }] };
+  for (const { entries } of [TARGETS.claude.install(all, { scope: 'project', dir: '/p', warn: noop }), TARGETS.claude.package(all, { warn: noop })]) {
+    for (const e of entries.filter((x) => /(agents|commands)\/[^/]+\.md$/.test(x.path))) {
+      const { data } = parseFrontmatter(text(e));
+      const names = String(data.tools ?? data['allowed-tools'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+      for (const n of names) assert.ok(isClaudeTool(n), `${e.path}: ${n}`);
+    }
+  }
+});
+
+test('validate: warns about tool names Claude Code would ignore, and about Grep/Glob next to Bash', () => {
+  const agents = [
+    { name: 'odd', meta: { description: 'x', tools: ['read', 'LS', 'TaskOutput', 'mcp__fetch__fetch', 'Agent(worker)', 'NotebookEdit'] }, body: 'x\n' },
+    { name: 'dev', meta: { description: 'x', tools: ['read', 'bash', 'grep'] }, body: 'x\n' },
+    { name: 'planner', meta: { description: 'x', tools: ['read', 'grep', 'glob'] }, body: 'x\n' },
+    { name: 'elsewhere', meta: { description: 'x', tools: ['Frobnicate'], targets: ['opencode'] }, body: 'x\n' },
+  ];
+  const { warnings } = validateBundle({ ...bundle, agents });
+  const claude = warnings.filter((w) => w.startsWith('Claude Code:'));
+  assert.ok(claude.some((w) => w.startsWith('Claude Code: agents/odd.md: "LS" is not a Claude Code tool')), claude.join('\n'));
+  assert.ok(claude.some((w) => w.startsWith('Claude Code: agents/odd.md: "TaskOutput" is not a Claude Code tool')));
+  assert.ok(!claude.some((w) => /mcp__fetch__fetch|Agent\(worker\)|NotebookEdit/.test(w)), 'MCP tools, rules and real tool names pass');
+  assert.ok(claude.some((w) => w.startsWith('Claude Code: agents/dev.md: lists bash with grep/glob/list')));
+  assert.ok(!claude.some((w) => w.includes('planner') || w.includes('elsewhere')), claude.join('\n'));
+  // The bundle's own targets decide which checks run.
+  const notClaude = validateBundle({ ...bundle, manifest: { ...bundle.manifest, targets: ['opencode'] }, agents });
+  assert.ok(!notClaude.warnings.some((w) => w.startsWith('Claude Code:')));
 });
