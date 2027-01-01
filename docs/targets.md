@@ -40,6 +40,11 @@ The package is a Claude Code **plugin** with its own single-plugin `marketplace.
 /plugin install agentic-bundle@agentic-bundle
 ```
 
+**Session folder** (`render(bundle, 'claude', { dir, instructions })`, see [the library API](../README.md#library-api)):
+the plugin without `marketplace.json`, for `claude --plugin-dir <dir>`, which loads it for that session only. With
+`instructions: 'omit'` it has no `AGENTS.md` and no `SessionStart` hook; pass the instructions with
+`--append-system-prompt-file` instead.
+
 ## OpenCode (`opencode`)
 
 | harness   | project                         | user (`~/.config/opencode`) |
@@ -62,6 +67,11 @@ changed: the servers go into an `opencode.json` next to it, and OpenCode loads a
 OpenCode also loads `~/.claude/skills` and `~/.agents/skills` by default (`OPENCODE_DISABLE_EXTERNAL_SKILLS=1`
 turns that off), so skills installed for other tools can show up twice.
 
+**Session folder** (`render(bundle, 'opencode', { dir, instructions })`): the user layout rooted at `dir` (`skills/`,
+`commands/`, `agents/`, `opencode.json` for MCP, and `AGENTS.md` unless `instructions: 'omit'`), for
+`OPENCODE_CONFIG_DIR=<dir>`. Agent prompts name their skills by absolute path under `dir`, so `dir` must be where the
+folder is used. No environment variable is read.
+
 ## pi (`pi`)
 
 | harness   | project                       | user (`~/.pi/agent`) |
@@ -79,6 +89,10 @@ pi install ./dist/pi
 ```
 
 `PI_CODING_AGENT_DIR` overrides the user directory.
+
+**Session folder** (`render(bundle, 'pi', { dir, instructions })`): `skills/` and `prompts/`, for
+`pi --skill <dir>/skills --prompt-template <dir>/prompts`, plus `AGENTS.md` unless `instructions: 'omit'`, for
+`--append-system-prompt <dir>/AGENTS.md`. Agents and MCP servers are skipped with a warning, as everywhere for pi.
 
 ## Codex CLI (`codex`)
 
@@ -109,6 +123,9 @@ Codex expands `${VAR}` only through `env_vars`, `env_http_headers` and `bearer_t
 MCP server's `command`, `args`, `url` or `cwd` is written as literal text, so `build` and `install` warn about it.
 Codex also reads only the first 32 KiB of `AGENTS.md` by default (`project_doc_max_bytes`); `validate` warns
 when the harness's `AGENTS.md` is longer.
+
+**Session folder:** none. Codex has no flag or setting that adds a skills folder for one session, and `$CODEX_HOME`
+replaces `~/.codex` (sign-in included), so `render(bundle, 'codex', …)` throws.
 
 ## Adding a target
 

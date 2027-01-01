@@ -8,6 +8,11 @@
   },
   "homepage": "https://github.com/myszon01/agentic-bundle#readme",
   "type": "module",
+  "exports": {
+    ".": "./lib/index.js",
+    "./lib/*": "./lib/*",
+    "./package.json": "./package.json"
+  },
   "bin": {
     "agentic-bundle": "bin/agentic-bundle.js"
   },
