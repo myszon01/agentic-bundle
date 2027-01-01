@@ -5,6 +5,8 @@ release pull request (see [README → Releasing](README.md#releasing)).
 
 ## Unreleased
 
+## 0.3.0
+
 ### Added
 - A public library API: `import { loadBundle, validateBundle, render, TARGETS, SESSION_TARGETS } from
   '@myszon01/agentic-bundle'` (a new `exports` entry, `lib/index.js`). `render(bundle, target, { dir, instructions })`
