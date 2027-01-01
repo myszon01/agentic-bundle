@@ -5,6 +5,11 @@ release pull request (see [README → Releasing](README.md#releasing)).
 
 ## Unreleased
 
+### Fixed
+- Release workflow: an `npm stage list` error (a package's first release, or a dry run with no token) now
+  counts as nothing staged. npm prints a JSON error object on failure, so the old `|| echo '[]'` fallback
+  only worked because parsing the combined output then threw.
+
 ## 0.2.2
 
 0.2.1 was never published to npm, so 0.2.2 is the first release on npm since 0.2.0 and carries the 0.2.1 changes too.

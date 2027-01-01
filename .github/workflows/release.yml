@@ -83,8 +83,10 @@ jobs:
           fi
           if [ "$MODE" = stage ]; then
             # Re-runs: a version that is already staged can't be staged again.
-            staged=$(npm stage list "$name" --json 2>/dev/null || echo '[]')
-            if node -e "process.exit(JSON.parse(process.argv[1]).some(i => i.version === process.argv[2] && i.status !== 'rejected') ? 0 : 1)" "$staged" "$version"; then
+            # On an error (a new package, or no token in a dry run) npm prints a JSON error object, not a list:
+            # count that as nothing staged.
+            staged=$(npm stage list "$name" --json 2>/dev/null) || staged='[]'
+            if node -e "let l = []; try { l = JSON.parse(process.argv[1]); } catch {} process.exit(Array.isArray(l) && l.some(i => i.version === process.argv[2] && i.status !== 'rejected') ? 0 : 1)" "$staged" "$version"; then
               echo "$name@$version is already staged; skipping" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
