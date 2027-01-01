@@ -5,6 +5,16 @@ release pull request (see [README → Releasing](README.md#releasing)).
 
 ## Unreleased
 
+### Added
+- A public library API: `import { loadBundle, validateBundle, render, TARGETS, SESSION_TARGETS } from
+  '@myszon01/agentic-bundle'` (a new `exports` entry, `lib/index.js`). `render(bundle, target, { dir, instructions })`
+  returns the files for one agent session's folder, as whole files, without writing anything or reading environment
+  variables: a Claude Code plugin for `--plugin-dir`, an OpenCode config folder for `OPENCODE_CONFIG_DIR`, or pi
+  skills and prompts for `--skill` and `--prompt-template`. `instructions: 'omit'` leaves AGENTS.md (and, for Claude
+  Code, its `SessionStart` hook) out, so the caller can pass the instructions itself. Codex has no session folder, so
+  `render` throws for it. See [docs/targets.md](docs/targets.md). Imports from `lib/` still resolve, but anything
+  there besides `lib/index.js` is internal and may change in any release.
+
 ### Fixed
 - Release workflow: an `npm stage list` error (a package's first release, or a dry run with no token) now
   counts as nothing staged. npm prints a JSON error object on failure, so the old `|| echo '[]'` fallback

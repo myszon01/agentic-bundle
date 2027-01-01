@@ -158,6 +158,29 @@ The first release (`v0.1.0`) needs no version bump: tag the current `main`.
 
 Things Trusted Publishing can't do, such as `npm deprecate`, are done by hand with 2FA.
 
+## Library API
+
+The package is also a zero-dependency library, for tools that load a harness and apply it themselves:
+
+```js
+import { loadBundle, validateBundle, render, SESSION_TARGETS } from '@myszon01/agentic-bundle';
+
+const bundle = await loadBundle('/path/to/harness');
+const { errors } = validateBundle(bundle);
+// The files for one Claude Code session: write them into dir, then start `claude --plugin-dir <dir>`.
+const { entries, instructions } = render(bundle, 'claude', { dir: '/abs/session/dir', instructions: 'omit' });
+```
+
+- `render(bundle, target, { dir, instructions, warn })` writes nothing and reads no environment variable. Every
+  entry is `{ type: 'file', path, content, executable? }`, with `path` relative to `dir` (absolute). The layout
+  for each tool is in [docs/targets.md](docs/targets.md) under **Session folder**.
+- `instructions: 'omit'` leaves AGENTS.md out of the folder (for Claude Code, also the hook that prints it), so the
+  caller can pass `instructions` itself.
+- `SESSION_TARGETS` lists the tools that can take a session folder; `render` throws for the rest (Codex).
+- `TARGETS[id].supports` says which harness parts each tool supports.
+
+Anything under `lib/` besides `lib/index.js` is internal and may change in any release.
+
 ## How install stays safe
 
 - **Shared files are merged, not overwritten.** Instructions go into a marked block in `CLAUDE.md`,
