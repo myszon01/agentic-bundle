@@ -5,6 +5,12 @@ release pull request (see [README → Releasing](README.md#releasing)).
 
 ## Unreleased
 
+## 0.3.2
+
+0.3.0 and 0.3.1 were never published to npm (their release tags pointed at the wrong commits, so the Release
+workflow stopped before publishing). 0.3.2 is the first release on npm since 0.2.2 and carries the 0.3.0 changes
+below; nothing else changed.
+
 ## 0.3.0
 
 ### Added
